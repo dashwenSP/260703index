@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Pro 甘特圖專案管理系統</title>
+    <style>
+        :root {
+            --bg-main: #f8fafc;
+            --panel-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --text-light: #94a3b8;
+            --border-color: #e2e8f0;
+            --primary: #2563eb;
+            --primary-light: #eff6ff;
+            --primary-hover: #1d4ed8;
+            
+            /* Status Colors */
+            --status-todo: #64748b;
+            --status-progress: #3b82f6;
+            --status-done: #10b981;
+            --status-blocked: #ef4444;
+            
+            /* Priority Colors */
+            --prio-high: #fee2e2;
+            --prio-high-text: #991b1b;
+            --prio-med: #fef3c7;
+            --prio-med-text: #92400e;
+            --prio-low: #f0fdf4;
+            --prio-low-text: #166534;
+
+            --col-width: 50px;
+            --row-height: 48px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Navbar */
+        .navbar {
+            background: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 65px;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand svg {
+            width: 28px;
+            height: 28px;
+            color: var(--primary);
+        }
+
+        .brand h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .btn {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 8px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .btn:hover {
+            background: #f1f5f9;
+            color: var(--text-main);
+            border-color: #cbd5e1;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+            color: #ffffff;
+            border-color: var(--primary-hover);
+        }
+
+        /* Main Workspace Container Split */
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Left Side: Interactive Spreadsheet/Table Panel */
+        .left-panel {
+            width: 580px;
+            min-width: 400px;
+            max-width: 800px;
+            background: var(--panel-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+            z-index: 5;
+        }
+
+        /* Right Side: Timeline Panel Container */
+        .right-panel {
+            flex: 1;
+            overflow: auto;
+            background: #fafafa;
+            position: relative;
+        }
+
+        /* Headers Synced Heights */
+        .panel-header {
+            height: 50px;
+            background: #f8fafc;
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .table-header-grid {
+            display: grid;
+            grid-template-columns: 220px 105px 105px 75px 45px;
+            width: 100%;
+            padding: 0 12px;
+            font-weight: 600;
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Timeline Specific Layout */
+        .timeline-header-grid {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 50px;
+            background: #f8fafc;
+            border-bottom: 2px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+        }
+
+        .timeline-months {
+            height: 25px;
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: #f1f5f9;
+        }
+
+        .month-block {
+            display: flex;
+            align-items: center;
+            padding-left: 10px;
+            border-right: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .timeline-days {
+            height: 24px;
+            display: flex;
+            font-size: 11px;
+            color: var(--text-light);
+            background: #f8fafc;
+        }
+
+        .day-block {
+            width: var(--col-width);
+            min-width: var(--col-width);
+            max-width: var(--col-width);
+            text-align: center;
+            line-height: 24px;
+            border-right: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+        .day-block.weekend {
+            background: #f1f5f9;
+            color: #cbd5e1;
+        }
+
+        /* Data Body Rows UI */
+        .panel-body {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .task-row {
+            height: var(--row-height);
+            border-bottom: 1px solid var(--border-color);
+            display: grid;
+            grid-template-columns: 220px 105px 105px 75px 45px;
+            align-items: center;
+            padding: 0 12px;
+            transition: background 0.1s ease;
+        }
+
+        .task-row:hover {
+            background: #f8fafc;
+        }
+
+        /* Inputs & Component Styles */
+        .task-row input, .task-row select {
+            width: 100%;
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 6px 8px;
+            border-radius: 4px;
+            font-size: 13px;
+            color: var(--text-main);
+            transition: all 0.15s ease;
+        }
+
+        .task-row input:focus, .task-row select:focus {
+            background: #ffffff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+            outline: none;
+        }
+
+        .task-row input.task-name-input {
+            font-weight: 500;
+        }
+
+        /* Badges */
+        .select-wrapper {
+            position: relative;
+        }
+        
+        .priority-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 6px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .prio-high { background: var(--prio-high); color: var(--prio-high-text); }
+        .prio-medium { background: var(--prio-med); color: var(--prio-med-text); }
+        .prio-low { background: var(--prio-low); color: var(--prio-low-text); }
+
+        .btn-action-del {
+            background: none;
+            border: none;
+            color: var(--text-light);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-action-del:hover {
+            color: #ef4444;
+            background: #fee2e2;
+        }
+
+        /* Timeline Body Canvas Grid */
+        .timeline-canvas {
+            position: relative;
+            margin-top: 50px; /* Space for the header */
+        }
+
+        .timeline-row-bg {
+            height: var(--row-height);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            background-image: linear-gradient(to right, #e2e8f0 1px, transparent 1px);
+            background-size: var(--col-width) 100%;
+            position: relative;
+        }
+
+        /* Floating Modern Gantt Bars */
+        .gantt-bar-element {
+            position: absolute;
+            top: 10px;
+            height: 28px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            color: white;
+            font-size: 11px;
+            font-weight: 600;
+            box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+            cursor: move;
+            user-select: none;
+            transition: background-color 0.2s ease, box-shadow 0.15s ease;
+        }
+
+        .gantt-bar-element:hover {
+            box-shadow: 0 4px 8px rgba(15, 23, 42, 0.15);
+            filter: brightness(1.05);
+        }
+
+        .gantt-bar-progress-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.18);
+            border-radius: 6px 0 0 6px;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .gantt-bar-content {
+            position: relative;
+            z-index: 2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        /* Drag handles (mock representation or future scaling hooks) */
+        .gantt-handle {
+            width: 5px;
+            height: 100%;
+            cursor: ew-resize;
+            position: absolute;
+            top: 0;
+            z-index: 3;
+        }
+        .gantt-handle-left { left: 0; }
+        .gantt-handle-right { right: 0; }
+
+        /* Status Colors mapping for Bars */
+        .bar-todo { background-color: #94a3b8; }
+        .bar-progress { background-color: #3b82f6; }
+        .bar-done { background-color: #10b981; }
+        .bar-blocked { background-color: #ef4444; }
+
+        /* Split Drag bar handle */
+        .resizer {
+            width: 4px;
+            background: var(--border-color);
+            cursor: col-resize;
+            position: relative;
+            z-index: 10;
+            transition: background 0.15s;
+        }
+        .resizer:hover, .resizer.dragging {
+            background: var(--primary);
+            width: 4px;
+        }
+
+        /* Footer System Analytics Summary */
+        .system-footer {
+            height: 35px;
+            background: var(--panel-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            font-size: 12px;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .stats-group {
+            display: flex;
+            gap: 20px;
+        }
+        .stat-item span {
+            font-weight: 600;
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Dashboard Control Center -->
+    <nav class="navbar">
+        <div class="brand">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v18h18"/>
+                <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
+            </svg>
+            <h1>Enterprise Pro 甘特圖專案管理系統</h1>
+        </div>
+        <div class="controls">
+            <button class="btn btn-primary" onclick="createNewTask()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                新增工作項目
+            </button>
+            <button class="btn" onclick="exportJSONData()">
+                📥 導出 JSON 數據
+            </button>
+            <button class="btn" onclick="triggerImportFileInput()">
+                📤 導入備份數據
+            </button>
+            <input type="file" id="importFileOpt" style="display:none" onchange="importJSONData(event)" accept=".json">
+            <button class="btn" style="border-color: #10b981; color: #10b981; background: #f0fdf4;" onclick="exportFullHTMLSystem()">
+                💾 封裝打包下載整個系統 (HTML)
+            </button>
+        </div>
+    </nav>
+
+    <!-- Master Workspace Grid Splitter -->
+    <div class="workspace" id="workspaceContainer">
+        
+        <!-- Left panel - Spreadsheet Data Engine -->
+        <div class="left-panel" id="leftPanel">
+            <div class="panel-header">
+                <div class="table-header-grid">
+                    <div>任務名稱 / 工作內容</div>
+                    <div>開始日期</div>
+                    <div>完成日期</div>
+                    <div>進度 / 狀態</div>
+                    <div style="text-align: center;">操作</div>
+                </div>
+            </div>
+            <div class="panel-body" id="leftGridBody" onscroll="syncScrollLeftToRight()">
+                <!-- Rows dynamically injected here -->
+            </div>
+        </div>
+
+        <!-- Draggable Resizer middle bar -->
+        <div class="resizer" id="panelResizer"></div>
+
+        <!-- Right panel - Dynamic Rendered Scalable Canvas Timeline -->
+        <div class="right-panel" id="rightPanel" onscroll="syncScrollRightToLeft()">
+            <!-- Sticky Grid Header for Timeline -->
+            <div class="timeline-header-grid" id="timelineHeaderGrid">
+                <div class="timeline-months" id="monthsHeaderContainer">
+                    <!-- Dynamic Month Blocks -->
+                </div>
+                <div class="timeline-days" id="daysHeaderContainer">
+                    <!-- Dynamic Days Blocks -->
+                </div>
+            </div>
+            <!-- Canvas Body where rows and bars go -->
+            <div class="timeline-canvas" id="timelineCanvas">
+                <!-- Row background grids and Gantt Bars go here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Analytics Status Footer -->
+    <footer class="system-footer">
+        <div class="system-status-msg">💡 提示：本系統具備實時運算技術，修改左側表單，右側圖表與底下數據將會「微秒級」同步重繪。</div>
+        <div class="stats-group">
+            <div class="stat-item">總工作項目：<span id="statTotal">0</span> 項</div>
+            <div class="stat-item">進行中：<span id="statProgress" style="color:#3b82f6;">0</span></div>
+            <div class="stat-item">已完成：<span id="statDone" style="color:#10b981;">0</span></div>
+            <div class="stat-item">受阻礙：<span id="statBlocked" style="color:#ef4444;">0</span></div>
+        </div>
+    </footer>
+
+<script>
+// Define Timeline window boundaries contextually starting 2026-07-01
+const START_PROJECT_DATE = new Date("2026-07-01");
+const TOTAL_TIMELINE_DAYS = 45; // Comprehensive 45 days view matrix
+const COLUMN_WIDTH = 50; // Sync with CSS --col-width
+
+/* START_DATA_SEED */
+let projectTasks = [
+    { id: 101, name: "🌟 核心需求分析與模組規格審查", start: "2026-07-01", end: "2026-07-05", progress: 100, status: "done" },
+    { id: 102, name: "🎨 使用者介面互動原型設計 (Figma)", start: "2026-07-04", end: "2026-07-09", progress: 80, status: "progress" },
+    { id: 103, name: "🛠️ 前端高難度響應式佈局與組件開發", start: "2026-07-08", end: "2026-07-16", progress: 45, status: "progress" },
+    { id: 104, name: "⚡ 資料庫引擎規劃與核心 API 撰寫", start: "2026-07-12", end: "2026-07-22", progress: 15, status: "progress" },
+    { id: 105, name: "🔒 安全性驗證與 OAuth2 權限模組整合", start: "2026-07-20", end: "2026-07-27", progress: 0, status: "todo" },
+    { id: 106, name: "🚨 高峰期併發單元測試與效能壓力調校", start: "2026-07-25", end: "2026-08-03", progress: 0, status: "blocked" },
+    { id: 107, name: "🚀 CI/CD 自動化部署與正式環境上線預演", start: "2026-08-01", end: "2026-08-12", progress: 0, status: "todo" }
+];
+/* END_DATA_SEED */
+
+// Localstorage state recovery initialization
+if(localStorage.getItem('ENTERPRISE_GANTT_DATA')) {
+    try {
+        projectTasks = JSON.parse(localStorage.getItem('ENTERPRISE_GANTT_DATA'));
+    } catch(e) { console.error("Error recovering state, using default seed data", e); }
+}
+
+// Generate the high-performance Timeline Column Map headers
+function initTimelineHeaders() {
+    const monthsContainer = document.getElementById('monthsHeaderContainer');
+    const daysContainer = document.getElementById('daysHeaderContainer');
+    
+    monthsContainer.innerHTML = '';
+    daysContainer.innerHTML = '';
+    
+    let monthTracking = {};
+    
+    for (let i = 0; i < TOTAL_TIMELINE_DAYS; i++) {
+        let currentLoopDate = new Date(START_PROJECT_DATE);
+        currentLoopDate.setDate(START_PROJECT_DATE.getDate() + i);
+        
+        let monthStr = currentLoopDate.toLocaleString('zh-TW', { year: 'numeric', month: 'long' });
+        let dayNum = currentLoopDate.getDate();
+        let dayOfWeek = currentLoopDate.getDay(); // 0 is Sunday, 6 is Saturday
+        
+        // Month tracking spanning calculation
+        if(!monthTracking[monthStr]) {
+            monthTracking[monthStr] = 0;
+        }
+        monthTracking[monthStr]++;
+        
+        // Render individual Day block
+        const dayDiv = document.createElement('div');
+        dayDiv.className = `day-block${(dayOfWeek === 0 || dayOfWeek === 6) ? ' weekend' : ''}`;
+        dayDiv.innerText = dayNum;
+        daysContainer.appendChild(dayDiv);
+    }
+    
+    // Render Month Blocks spanning correctly
+    for (let mKey in monthTracking) {
+        const mDiv = document.createElement('div');
+        mDiv.className = 'month-block';
+        mDiv.style.width = `${monthTracking[mKey] * COLUMN_WIDTH}px`;
+        mDiv.innerText = mKey;
+        monthsContainer.appendChild(mDiv);
+    }
+    
+    // Match the total inner canvas boundaries size 
+    const totalTimelineWidth = TOTAL_TIMELINE_DAYS * COLUMN_WIDTH;
+    document.getElementById('timelineHeaderGrid').style.width = `${totalTimelineWidth}px`;
+    document.getElementById('timelineCanvas').style.width = `${totalTimelineWidth}px`;
+}
+
+// Global Core Multi-Engine Synced Rendering Call
+function renderGanttSystemEngine() {
+    localStorage.setItem('ENTERPRISE_GANTT_DATA', JSON.stringify(projectTasks));
+    
+    const leftGridBody = document.getElementById('leftGridBody');
+    const timelineCanvas = document.getElementById('timelineCanvas');
+    
+    leftGridBody.innerHTML = '';
+    timelineCanvas.innerHTML = '';
+    
+    // Statistics counters
+    let countTodo = 0, countProgress = 0, countDone = 0, countBlocked = 0;
+
+    projectTasks.forEach((task, index) => {
+        // Compute Metrics Counters
+        if(task.status === 'todo') countTodo++;
+        else if(task.status === 'progress') countProgress++;
+        else if(task.status === 'done') countDone++;
+        else if(task.status === 'blocked') countBlocked++;
+
+        // 1. Construct Left Form Row Element
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'task-row';
+        rowDiv.dataset.id = task.id;
+        rowDiv.innerHTML = `
+            <div>
+                <input type="text" class="task-name-input" value="${task.name}" onchange="updateTaskField(${task.id}, 'name', this.value)">
+            </div>
+            <div>
+                <input type="date" value="${task.start}" onchange="updateTaskField(${task.id}, 'start', this.value)">
+            </div>
+            <div>
+                <input type="date" value="${task.end}" onchange="updateTaskField(${task.id}, 'end', this.value)">
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+                <input type="number" min="0" max="100" style="width:46px; padding:4px 2px; text-align:center;" value="${task.progress}" onchange="updateTaskField(${task.id}, 'progress', parseInt(this.value))">%
+                <select style="padding:4px 2px;" onchange="updateTaskField(${task.id}, 'status', this.value)">
+                    <option value="todo" ${task.status === 'todo'?'selected':''}>未開始</option>
+                    <option value="progress" ${task.status === 'progress'?'selected':''}>執行中</option>
+                    <option value="done" ${task.status === 'done'?'selected':''}>已完成</option>
+                    <option value="blocked" ${task.status === 'blocked'?'selected':''}>受阻礙</option>
+                </select>
+            </div>
+            <div style="text-align: center;">
+                <button class="btn-action-del" onclick="deleteTaskItem(${task.id})" title="刪除項目">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                </button>
+            </div>
+        `;
+        leftGridBody.appendChild(rowDiv);
+
+        // 2. Construct Right Canvas Background Row Matrix Grid Line
+        const bgRow = document.createElement('div');
+        bgRow.className = 'timeline-row-bg';
+        
+        // 3. Mathematical Compute Dimensions Allocation for Gantt Floating Bar
+        const tStart = new Date(task.start);
+        const tEnd = new Date(task.end);
+        
+        // Compute day offsets relative to timeline global launch start coordinate
+        const diffTimeStart = tStart.getTime() - START_PROJECT_DATE.getTime();
+        const startOffsetDays = Math.floor(diffTimeStart / (1000 * 60 * 60 * 24));
+        
+        const diffTimeDuration = tEnd.getTime() - tStart.getTime();
+        const durationDays = Math.ceil(diffTimeDuration / (1000 * 60 * 60 * 24)) + 1; // inclusive bound
+        
+        // Render Bar layout inside window matrix frame bounds
+        if(durationDays > 0 && startOffsetDays + durationDays >= 0 && startOffsetDays < TOTAL_TIMELINE_DAYS) {
+            const barLeftPos = startOffsetDays * COLUMN_WIDTH;
+            const barWidthSize = durationDays * COLUMN_WIDTH;
+            
+            const barElement = document.createElement('div');
+            barElement.className = `gantt-bar-element bar-${task.status}`;
+            barElement.style.left = `${barLeftPos}px`;
+            barElement.style.width = `${barWidthSize}px`;
+            
+            // Percentage Inner Layer Fill Overlay
+            const progressOverlay = document.createElement('div');
+            progressOverlay.className = 'gantt-bar-progress-overlay';
+            progressOverlay.style.width = `${task.progress}%`;
+            barElement.appendChild(progressOverlay);
+            
+            // Inner Title/Text Container
+            const contentContainer = document.createElement('div');
+            contentContainer.className = 'gantt-bar-content';
+            contentContainer.innerHTML = `<span>${task.progress}%</span>`;
+            barElement.appendChild(contentContainer);
+            
+            bgRow.appendChild(barElement);
+        }
+
+        timelineCanvas.appendChild(bgRow);
+    });
+
+    // Update Global Analytics Indicators View
+    document.getElementById('statTotal').innerText = projectTasks.length;
+    document.getElementById('statProgress').innerText = countProgress;
+    document.getElementById('statDone').innerText = countDone;
+    document.getElementById('statBlocked').innerText = countBlocked;
+}
+
+// Field Mutation Sync Engine
+function updateTaskField(id, field, value) {
+    const target = projectTasks.find(t => t.id === id);
+    if(target) {
+        if(field === 'progress') {
+            value = Math.max(0, Math.min(100, value));
+            if(value === 100) target.status = 'done';
+            else if(value > 0 && target.status === 'todo') target.status = 'progress';
+        }
+        if(field === 'status' && value === 'done') {
+            target.progress = 100;
+        }
+        target[field] = value;
+        
+        // Strategic Auto Check: prevent paradox logic where End date is preceding Start Date
+        if(field === 'start' || field === 'end') {
+            if(new Date(target.end) < new Date(target.start)) {
+                if(field === 'start') target.end = target.start;
+                else target.start = target.end;
+            }
+        }
+        renderGanttSystemEngine();
+    }
+}
+
+// Append Row Action
+function createNewTask() {
+    const nextId = projectTasks.length > 0 ? Math.max(...projectTasks.map(t => t.id)) + 1 : 101;
+    // Contextual intelligent default scheduling window
+    projectTasks.push({
+        id: nextId,
+        name: "新建專案子工作項目任務...",
+        start: "2026-07-05",
+        end: "2026-07-10",
+        progress: 0,
+        status: "todo"
+    });
+    renderGanttSystemEngine();
+    // Scroll to bottom
+    const leftBody = document.getElementById('leftGridBody');
+    leftBody.scrollTop = leftBody.scrollHeight;
+}
+
+// Eliminate Row Action
+function deleteTaskItem(id) {
+    if(confirm("確定要徹底刪除此專案任務工作項目嗎？")) {
+        projectTasks = projectTasks.filter(t => t.id !== id);
+        renderGanttSystemEngine();
+    }
+}
+
+// High Precision Twin Panels Symmetric Vertical Scrolling Sync Engine
+function syncScrollLeftToRight() {
+    const leftBody = document.getElementById('leftGridBody');
+    const rightPanel = document.getElementById('rightPanel');
+    rightPanel.scrollTop = leftBody.scrollTop;
+}
+
+function syncScrollRightToLeft() {
+    const leftBody = document.getElementById('leftGridBody');
+    const rightPanel = document.getElementById('rightPanel');
+    leftBody.scrollTop = rightPanel.scrollTop;
+}
+
+// Draggable Panel Border UI Customization System Split
+const resizer = document.getElementById('panelResizer');
+const leftPanel = document.getElementById('leftPanel');
+let isResizing = false;
+
+resizer.addEventListener('mousedown', function(e) {
+    isResizing = true;
+    resizer.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+});
+
+document.addEventListener('mousemove', function(e) {
+    if (!isResizing) return;
+    let targetWidth = e.clientX - document.getElementById('workspaceContainer').offsetLeft;
+    if(targetWidth >= 400 && targetWidth <= 800) {
+        leftPanel.style.width = `${targetWidth}px`;
+    }
+});
+
+document.addEventListener('mouseup', function() {
+    if(isResizing) {
+        isResizing = false;
+        resizer.classList.remove('dragging');
+        document.body.style.cursor = 'default';
+    }
+});
+
+// JSON Serialization Data Portability Features
+function exportJSONData() {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(projectTasks, null, 4));
+    const dlAnchor = document.createElement('a');
+    dlAnchor.setAttribute("href", dataStr);
+    dlAnchor.setAttribute("download", "Gantt_System_Backup_Data.json");
+    document.body.appendChild(dlAnchor);
+    dlAnchor.click();
+    dlAnchor.remove();
+}
+
+function triggerImportFileInput() {
+    document.getElementById('importFileOpt').click();
+}
+
+function importJSONData(event) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const importedData = JSON.parse(e.target.result);
+            if(Array.isArray(importedData)) {
+                projectTasks = importedData;
+                renderGanttSystemEngine();
+                alert("🎉 外部備份數據成功完美載入導入！");
+            } else { alert("錯誤：JSON 數據結構格是不相符。"); }
+        } catch(err) { alert("讀取或解析 JSON 檔案時出錯。"); }
+    };
+    reader.readAsText(event.target.files[0]);
+}
+
+// Self Contained Architecture Compiler Packaging Download Engine
+function exportFullHTMLSystem() {
+    const serializedDataJson = JSON.stringify(projectTasks, null, 4);
+    let originalHtmlStr = document.documentElement.outerHTML;
+    
+    const startMarker = "/* START_DATA_SEED */";
+    const endMarker = "/* END_DATA_SEED */";
+    
+    const idxStart = originalHtmlStr.indexOf(startMarker);
+    const idxEnd = originalHtmlStr.indexOf(endMarker);
+    
+    if (idxStart !== -1 && idxEnd !== -1) {
+        const partBefore = originalHtmlStr.substring(0, idxStart + startMarker.length);
+        const partAfter = originalHtmlStr.substring(idxEnd);
+        originalHtmlStr = partBefore + "\nlet projectTasks = " + serializedDataJson + ";\n" + partAfter;
+    }
+    
+    const blobObj = new Blob([originalHtmlStr], { type: 'text/html' });
+    const downloadLink = document.createElement('a');
+    downloadLink.href = URL.createObjectURL(blobObj);
+    downloadLink.download = 'enterprise_professional_gantt_system.html';
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+}
+
+// Global System Launch Bootstrap
+initTimelineHeaders();
+renderGanttSystemEngine();
+</script>
+
+</body>
+</html>
